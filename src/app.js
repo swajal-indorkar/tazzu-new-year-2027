@@ -1102,20 +1102,396 @@ function updateClocks() {
 }
 
 /* ============================================================================
-   6. REELS VAULT — Vertical 9:16 Reels + Classic/Wide Video Moments
+   6. REELS VAULT + DEDICATED INSTAGRAM-STYLE FULL-SCREEN REELS FEED
    ============================================================================ */
+let reelsFeedApi = null;
+
+function initReelsFeed() {
+  const feedEl = document.getElementById("reels-feed");
+  const scroller = document.getElementById("reels-scroller");
+  const closeBtn = document.getElementById("reels-feed-close");
+  const counterEl = document.getElementById("reels-feed-counter");
+  const navBtn = document.getElementById("nav-reels-btn");
+  const mobileBtn = document.getElementById("mobile-reels-btn");
+  if (!feedEl || !scroller || REELS.length === 0) return null;
+
+  const LIKE_KEY = "tazzu_reels_likes_v1";
+  let likes = {};
+  try { likes = JSON.parse(localStorage.getItem(LIKE_KEY) || "{}") || {}; } catch (_) {}
+  const saveLikes = () => {
+    try { localStorage.setItem(LIKE_KEY, JSON.stringify(likes)); } catch (_) {}
+  };
+
+  let isOpen = false;
+  let globalMuted = false;
+  let activeIdx = 0;
+  let observer = null;
+  let built = false;
+
+  const slides = [];
+  const videos = [];
+
+  const updateMuteIcons = () => {
+    scroller.querySelectorAll("[data-role='mute-btn']").forEach((btn) => {
+      const wave = btn.querySelector("[data-role='sound-on']");
+      const cross = btn.querySelector("[data-role='sound-off']");
+      if (wave) wave.style.display = globalMuted ? "none" : "block";
+      if (cross) cross.style.display = globalMuted ? "block" : "none";
+      btn.setAttribute("aria-label", globalMuted ? "Unmute reels" : "Mute reels");
+      const lbl = btn.parentElement.querySelector(".rf-action-lbl");
+      if (lbl) lbl.textContent = globalMuted ? "Muted" : "Sound";
+    });
+    scroller.querySelectorAll(".rf-sound-chip").forEach((chip) => {
+      chip.hidden = !globalMuted;
+    });
+  };
+
+  const syncLikesUI = () => {
+    slides.forEach((slide, i) => {
+      const liked = Boolean(likes[REELS[i].id]);
+      const likeBtn = slide.querySelector("[data-role='like-btn']");
+      const likeLbl = slide.querySelector("[data-role='like-lbl']");
+      if (likeBtn) {
+        likeBtn.classList.toggle("is-liked", liked);
+        likeBtn.setAttribute("aria-pressed", String(liked));
+      }
+      if (likeLbl) likeLbl.textContent = liked ? "Liked" : "Like";
+    });
+  };
+
+  const toggleLike = (idx, forceLike = false) => {
+    const reel = REELS[idx];
+    const next = forceLike ? true : !likes[reel.id];
+    likes[reel.id] = next;
+    saveLikes();
+    syncLikesUI();
+    if (next) {
+      const heartFx = slides[idx].querySelector("[data-role='heart-fx']");
+      if (heartFx) {
+        heartFx.classList.add("is-show");
+        clearTimeout(heartFx._t);
+        heartFx._t = setTimeout(() => heartFx.classList.remove("is-show"), 560);
+      }
+      fireFoil(window.innerWidth * 0.5, window.innerHeight * 0.45, 22);
+    }
+  };
+
+  const playSlide = (idx) => {
+    activeIdx = idx;
+    counterEl.textContent = `${idx + 1} / ${REELS.length}`;
+
+    videos.forEach((vid, i) => {
+      if (i === idx && isOpen) {
+        vid.preload = "auto";
+        vid.muted = globalMuted;
+        const p = vid.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            // Browser blocked unmuted autoplay -> fall back cleanly to muted + show Tap for sound chip
+            globalMuted = true;
+            vid.muted = true;
+            updateMuteIcons();
+            vid.play().catch(() => {});
+          });
+        }
+      } else {
+        vid.pause();
+        if (Math.abs(i - idx) === 1 && isOpen) vid.preload = "metadata";
+      }
+    });
+  };
+
+  const scrollToSlide = (idx) => {
+    const clamped = Math.max(0, Math.min(REELS.length - 1, idx));
+    slides[clamped]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const buildFeed = () => {
+    if (built) return;
+    built = true;
+    scroller.innerHTML = "";
+
+    REELS.forEach((reel, idx) => {
+      const slide = document.createElement("article");
+      slide.className = "rf-slide";
+      slide.dataset.idx = String(idx);
+
+      const isVert = reel.aspect === "9/16";
+      slide.innerHTML = `
+        <div class="rf-stage">
+          ${isVert ? "" : `<img class="rf-ambient" src="${reel.poster}" alt="" aria-hidden="true">`}
+          <video
+            class="rf-video ${isVert ? "is-vertical" : "is-wide"}"
+            loop
+            playsinline
+            preload="${idx === 0 ? "auto" : "none"}"
+            poster="${reel.poster}"
+            aria-label="${reel.title}"
+          >
+            <source src="${reel.src}" type="video/mp4">
+          </video>
+          <div class="rf-scrim" aria-hidden="true"></div>
+
+          <button type="button" class="rf-sound-chip" hidden aria-label="Tap for sound">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            </svg>
+            <span>Tap for sound</span>
+          </button>
+
+          <div class="rf-center-fx" data-role="play-fx" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor" data-role="fx-icon"><polygon points="8,5 19,12 8,19"/></svg>
+          </div>
+          <div class="rf-center-fx is-heart" data-role="heart-fx" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 21s-7.5-4.8-9.5-9C.8 8.3 2.8 4.5 6.5 4.5c2 0 3.7 1.1 4.7 2.6h1.6c1-1.5 2.7-2.6 4.7-2.6 3.7 0 5.7 3.8 4 7.5-2 4.2-9.5 9-9.5 9z"/>
+            </svg>
+          </div>
+
+          <div class="rf-info">
+            <span class="rf-handle">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z"/>
+              </svg>
+              <span>@for.tazzu &middot; ${reel.duration}</span>
+            </span>
+            <h3 class="rf-title">${reel.title}</h3>
+            <p class="rf-caption">${reel.caption}</p>
+            ${idx === 0 ? `<p class="rf-swipe-hint">Swipe up for next &uarr;</p>` : ""}
+          </div>
+
+          <div class="rf-rail">
+            <div class="rf-action-wrap">
+              <button type="button" class="rf-action" data-role="like-btn" aria-pressed="false" aria-label="Like ${reel.title}">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 21s-7.5-4.8-9.5-9C.8 8.3 2.8 4.5 6.5 4.5c2 0 3.7 1.1 4.7 2.6h1.6c1-1.5 2.7-2.6 4.7-2.6 3.7 0 5.7 3.8 4 7.5-2 4.2-9.5 9-9.5 9z"/>
+                </svg>
+              </button>
+              <span class="rf-action-lbl" data-role="like-lbl">Like</span>
+            </div>
+
+            <div class="rf-action-wrap">
+              <button type="button" class="rf-action" data-role="mute-btn" aria-label="Mute reels">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                  <path data-role="sound-on" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                  <path data-role="sound-off" d="M23 9l-6 6M17 9l6 6" style="display:none"/>
+                </svg>
+              </button>
+              <span class="rf-action-lbl">Sound</span>
+            </div>
+
+            ${idx > 0 ? `
+              <button type="button" class="rf-action" data-role="prev-btn" aria-label="Previous reel">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 15l-6-6-6 6"/>
+                </svg>
+              </button>
+            ` : ""}
+
+            ${idx < REELS.length - 1 ? `
+              <button type="button" class="rf-action" data-role="next-btn" aria-label="Next reel">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6"/>
+                </svg>
+              </button>
+            ` : ""}
+          </div>
+
+          <div class="rf-progress" aria-hidden="true">
+            <div class="rf-progress-fill" data-role="progress-fill"></div>
+          </div>
+        </div>
+      `;
+
+      const vid = slide.querySelector("video");
+      const playFx = slide.querySelector("[data-role='play-fx']");
+      const fxIcon = slide.querySelector("[data-role='fx-icon']");
+      const progFill = slide.querySelector("[data-role='progress-fill']");
+      const soundChip = slide.querySelector(".rf-sound-chip");
+
+      // Progress bar sync
+      vid.addEventListener("timeupdate", () => {
+        if (vid.duration > 0) {
+          progFill.style.width = `${(vid.currentTime / vid.duration) * 100}%`;
+        }
+      });
+
+      // Single-tap play/pause + double-tap heart like!
+      let lastTap = 0;
+      let tapTimer = null;
+      vid.addEventListener("click", () => {
+        const now = Date.now();
+        if (now - lastTap < 280) {
+          clearTimeout(tapTimer);
+          lastTap = 0;
+          toggleLike(idx, true);
+          return;
+        }
+        lastTap = now;
+        tapTimer = setTimeout(() => {
+          if (vid.paused) {
+            vid.play().catch(() => {});
+            fxIcon.innerHTML = `<polygon points="8,5 19,12 8,19"/>`;
+          } else {
+            vid.pause();
+            fxIcon.innerHTML = `<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>`;
+          }
+          playFx.classList.add("is-show");
+          clearTimeout(playFx._t);
+          playFx._t = setTimeout(() => playFx.classList.remove("is-show"), 420);
+        }, 240);
+      });
+
+      // Rail button wiring
+      slide.querySelector("[data-role='like-btn']").addEventListener("click", () => toggleLike(idx, false));
+
+      const flipMute = () => {
+        globalMuted = !globalMuted;
+        videos.forEach((v) => { v.muted = globalMuted; });
+        updateMuteIcons();
+      };
+      slide.querySelector("[data-role='mute-btn']").addEventListener("click", flipMute);
+      soundChip.addEventListener("click", () => {
+        globalMuted = false;
+        videos.forEach((v) => { v.muted = false; });
+        updateMuteIcons();
+        vid.play().catch(() => {});
+      });
+
+      const prevBtn = slide.querySelector("[data-role='prev-btn']");
+      const nextBtn = slide.querySelector("[data-role='next-btn']");
+      if (prevBtn) prevBtn.addEventListener("click", () => scrollToSlide(idx - 1));
+      if (nextBtn) nextBtn.addEventListener("click", () => scrollToSlide(idx + 1));
+
+      slides.push(slide);
+      videos.push(vid);
+      scroller.appendChild(slide);
+    });
+
+    observer = new IntersectionObserver(
+      (entries) => {
+        if (!isOpen) return;
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.62) {
+            const idx = Number(entry.target.dataset.idx);
+            playSlide(idx);
+          }
+        });
+      },
+      { root: scroller, threshold: [0.62] }
+    );
+    slides.forEach((s) => observer.observe(s));
+    syncLikesUI();
+    updateMuteIcons();
+  };
+
+  const onKey = (e) => {
+    if (!isOpen) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeFeed();
+    } else if (e.key === "ArrowDown" || e.key === "j") {
+      e.preventDefault();
+      scrollToSlide(activeIdx + 1);
+    } else if (e.key === "ArrowUp" || e.key === "k") {
+      e.preventDefault();
+      scrollToSlide(activeIdx - 1);
+    } else if (e.key === " ") {
+      e.preventDefault();
+      const v = videos[activeIdx];
+      if (v) v.paused ? v.play().catch(() => {}) : v.pause();
+    } else if (e.key === "m" || e.key === "M") {
+      globalMuted = !globalMuted;
+      videos.forEach((v) => { v.muted = globalMuted; });
+      updateMuteIcons();
+    }
+  };
+
+  const openFeed = (startIdx = 0, pushHash = true) => {
+    buildFeed();
+    isOpen = true;
+    globalMuted = false; // User click enables unmuted playback!
+    updateMuteIcons();
+
+    // Pause background ambient chime if running so audio never clashes
+    if (chimeEnabled) {
+      clearInterval(chimeTimer);
+      chimeTimer = null;
+    }
+
+    feedEl.hidden = false;
+    document.body.classList.add("in-reels");
+    const hdr = document.querySelector(".site-header");
+    const mn = document.getElementById("story-root");
+    if (hdr) hdr.setAttribute("inert", "");
+    if (mn) mn.setAttribute("inert", "");
+
+    requestAnimationFrame(() => {
+      feedEl.classList.add("is-open");
+      if (slides[startIdx]) {
+        slides[startIdx].scrollIntoView({ behavior: "instant", block: "start" });
+      }
+      playSlide(startIdx);
+      closeBtn.focus();
+    });
+
+    if (pushHash && location.hash !== "#reels-feed") {
+      history.pushState({ reelsFeed: true }, "", "#reels-feed");
+    }
+    window.addEventListener("keydown", onKey);
+  };
+
+  const closeFeed = (fromPop = false) => {
+    if (!isOpen) return;
+    isOpen = false;
+    videos.forEach((v) => v.pause());
+    feedEl.classList.remove("is-open");
+    document.body.classList.remove("in-reels");
+    const hdr = document.querySelector(".site-header");
+    const mn = document.getElementById("story-root");
+    if (hdr) hdr.removeAttribute("inert");
+    if (mn) mn.removeAttribute("inert");
+    window.removeEventListener("keydown", onKey);
+
+    setTimeout(() => {
+      if (!isOpen) feedEl.hidden = true;
+    }, 280);
+
+    if (chimeEnabled && !chimeTimer) {
+      chimeTimer = setInterval(() => {
+        chimeStep = (chimeStep + 1) % CHIME_NOTES.length;
+        playSoftNote(CHIME_NOTES[chimeStep], 2.2, 0.025);
+      }, 1700);
+    }
+
+    if (!fromPop && location.hash === "#reels-feed") {
+      history.back();
+    }
+  };
+
+  if (navBtn) navBtn.addEventListener("click", () => openFeed(0));
+  if (mobileBtn) mobileBtn.addEventListener("click", () => openFeed(0));
+  closeBtn.addEventListener("click", () => closeFeed(false));
+  window.addEventListener("popstate", () => {
+    if (isOpen && location.hash !== "#reels-feed") closeFeed(true);
+  });
+
+  return { openFeed, closeFeed };
+}
+
 function renderReels() {
   const verticalGrid = document.getElementById("reels-grid");
   const wideGrid = document.getElementById("reels-wide-grid");
   const wideHead = document.getElementById("reels-wide-head");
-  const reelDialog = document.getElementById("reel-dialog");
-  const reelTitle = document.getElementById("reel-dialog-title");
-  const reelBody = document.getElementById("reel-dialog-body");
   verticalGrid.innerHTML = "";
   if (wideGrid) wideGrid.innerHTML = "";
 
-  const makeFilledCard = (reel, idx) => {
-    const num = String(idx + 1).padStart(2, "0");
+  reelsFeedApi = initReelsFeed();
+
+  const makeFilledCard = (reel, globalIdx) => {
+    const num = String(globalIdx + 1).padStart(2, "0");
     const card = document.createElement("article");
     card.className = "reel-card reel-card-filled" + (reel.aspect === "9/16" ? "" : " reel-card-wide");
     if (reel.aspect === "4/3") card.classList.add("reel-card-4x3");
@@ -1123,7 +1499,7 @@ function renderReels() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "reel-btn reel-btn-media";
-    btn.setAttribute("aria-label", `Play ${reel.title} (${reel.duration || ""})`);
+    btn.setAttribute("aria-label", `Open ${reel.title} in Reels feed`);
     btn.innerHTML = `
       <img class="reel-poster" src="${reel.poster}" alt="${reel.title}" loading="lazy">
       <span class="reel-scrim" aria-hidden="true"></span>
@@ -1140,21 +1516,7 @@ function renderReels() {
       </span>
     `;
     btn.addEventListener("click", () => {
-      reelTitle.textContent = reel.title || `Reel ${num}`;
-      reelBody.innerHTML = "";
-      const vid = document.createElement("video");
-      vid.controls = true;
-      vid.playsInline = true;
-      vid.preload = "auto";
-      vid.poster = reel.poster || "";
-      vid.style.cssText = "width:100%;max-height:72svh;border-radius:16px;background:#1B0811;display:block;";
-      const srcEl = document.createElement("source");
-      srcEl.src = reel.src;
-      srcEl.type = "video/mp4";
-      vid.appendChild(srcEl);
-      reelBody.appendChild(vid);
-      reelDialog.showModal();
-      vid.play().catch(() => {});
+      if (reelsFeedApi) reelsFeedApi.openFeed(globalIdx);
     });
     card.appendChild(btn);
     return card;
@@ -1188,24 +1550,12 @@ function renderReels() {
       verticalGrid.appendChild(card);
     }
   } else {
-    const verts = REELS.filter((r) => r.aspect === "9/16");
-    const wides = REELS.filter((r) => r.aspect !== "9/16");
-    verts.forEach((r, i) => verticalGrid.appendChild(makeFilledCard(r, i)));
-    if (wideGrid && wideHead) {
-      wideHead.hidden = wides.length === 0;
-      wides.forEach((r, i) => wideGrid.appendChild(makeFilledCard(r, verts.length + i)));
-    }
+    REELS.forEach((r, globalIdx) => {
+      if (r.aspect === "9/16") verticalGrid.appendChild(makeFilledCard(r, globalIdx));
+      else if (wideGrid) wideGrid.appendChild(makeFilledCard(r, globalIdx));
+    });
+    if (wideHead) wideHead.hidden = !REELS.some((r) => r.aspect !== "9/16");
   }
-
-  reelDialog.addEventListener("close", () => {
-    const v = reelBody.querySelector("video");
-    if (v) {
-      v.pause();
-      v.removeAttribute("src");
-      v.load();
-    }
-    reelBody.innerHTML = "";
-  });
 }
 
 /* ============================================================================
