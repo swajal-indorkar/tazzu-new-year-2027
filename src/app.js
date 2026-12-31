@@ -1790,10 +1790,6 @@ function initPinLock() {
   const UNLOCK_KEY = "tazzu_unlocked_ny2027_v2";
   const lockEl = document.getElementById("pin-lock");
   const panelEl = document.getElementById("pin-panel");
-  const titleEl = document.getElementById("pin-title");
-  const countdownEl = document.getElementById("pin-countdown");
-  const hintEl = document.getElementById("pin-hint");
-  const footEl = document.getElementById("pin-foot");
   const dotsWrap = document.getElementById("pin-dots");
   const dots = Array.from(dotsWrap.querySelectorAll(".pin-dot"));
   const statusEl = document.getElementById("pin-status");
@@ -1803,18 +1799,7 @@ function initPinLock() {
 
   if (!lockEl) return;
 
-  let pinTimer = null;
-  let lastMidnightState = null;
-
-  const stopTimer = () => {
-    if (pinTimer !== null) {
-      clearInterval(pinTimer);
-      pinTimer = null;
-    }
-  };
-
   const unlockInstant = () => {
-    stopTimer();
     document.body.classList.remove("is-locked");
     lockEl.hidden = true;
     if (headerEl) headerEl.removeAttribute("inert");
@@ -1836,62 +1821,12 @@ function initPinLock() {
   if (headerEl) headerEl.setAttribute("inert", "");
   if (mainEl) mainEl.setAttribute("inert", "");
 
-  const isAfterMidnight = () => Date.now() >= NEW_YEAR_EPOCH;
-
-  const formatRemaining = (ms) => {
-    const totalSec = Math.max(0, Math.ceil(ms / 1000));
-    const hrs = String(Math.floor(totalSec / 3600)).padStart(2, "0");
-    const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
-    const secs = String(totalSec % 60).padStart(2, "0");
-    return `${hrs}:${mins}:${secs} baaki hai`;
-  };
-
-  const syncLockMode = () => {
-    const diffMs = NEW_YEAR_EPOCH - Date.now();
-    const afterMidnight = diffMs <= 0;
-    if (countdownEl) {
-      countdownEl.textContent = afterMidnight
-        ? "Happy New Year 2027"
-        : formatRemaining(diffMs);
-      countdownEl.classList.toggle("is-live", afterMidnight);
-    }
-    if (lastMidnightState !== afterMidnight) {
-      lastMidnightState = afterMidnight;
-      if (afterMidnight) {
-        if (titleEl) titleEl.innerHTML = "Ek chhota sa <em>passcode</em>";
-        if (hintEl) hintEl.textContent = "Jis din tumne pehla text kiya tha (DDMM)";
-        if (footEl) footEl.textContent = "Sirf hamari khaas tareekh";
-      } else {
-        if (titleEl) titleEl.innerHTML = "Abhi thoda <em>intezaar</em>";
-        if (hintEl) hintEl.textContent = "Raat 12 baje khulega ye surprise";
-        if (footEl) footEl.textContent = "Tab tak bas thoda sa wait";
-      }
-    }
-  };
-
-  syncLockMode();
-  pinTimer = setInterval(syncLockMode, 1000);
-
   let entered = "";
   let busy = false;
 
   const syncDots = () => {
     dots.forEach((d, i) => d.classList.toggle("is-filled", i < entered.length));
     dotsWrap.setAttribute("aria-label", `Entered digits: ${entered.length} of 4`);
-  };
-
-  const triggerError = (msg) => {
-    dotsWrap.classList.add("is-error");
-    statusEl.textContent = msg;
-    panelEl.classList.remove("is-shake");
-    void panelEl.offsetWidth;
-    panelEl.classList.add("is-shake");
-    setTimeout(() => {
-      entered = "";
-      dotsWrap.classList.remove("is-error");
-      syncDots();
-      busy = false;
-    }, 680);
   };
 
   const handleDigit = (digit) => {
@@ -1903,13 +1838,10 @@ function initPinLock() {
 
     if (entered.length === 4) {
       busy = true;
-      const afterMidnight = isAfterMidnight();
-      const enteredHash = hashPinCode(entered);
-      const expectedHash = afterMidnight ? POST_MIDNIGHT_HASH : PRE_MIDNIGHT_HASH;
+      const expectedHash = Date.now() >= NEW_YEAR_EPOCH ? POST_MIDNIGHT_HASH : PRE_MIDNIGHT_HASH;
 
-      if (enteredHash === expectedHash) {
-        stopTimer();
-        statusEl.textContent = afterMidnight ? "Happy New Year, Tazzu." : "Welcome, Tazzu.";
+      if (hashPinCode(entered) === expectedHash) {
+        statusEl.textContent = "Welcome, Tazzu.";
         try { sessionStorage.setItem(UNLOCK_KEY, "1"); } catch (_) {}
         fireFoil(window.innerWidth * 0.5, window.innerHeight * 0.42, 72, true);
         playSoftNote(587.33, 1.2, 0.03);
@@ -1924,12 +1856,18 @@ function initPinLock() {
             lockEl.hidden = true;
           }, 520);
         }, 320);
-      } else if (!afterMidnight && enteredHash === POST_MIDNIGHT_HASH) {
-        triggerError("Abhi 12 nahi baje — raat 12 baje try karna");
-      } else if (!afterMidnight) {
-        triggerError("Abhi locked hai — 12 baje tak intezaar karo");
       } else {
-        triggerError("Nahi yaar, woh October date yaad karo (DDMM)");
+        dotsWrap.classList.add("is-error");
+        statusEl.textContent = "Nahi yaar, woh October date yaad karo (DDMM)";
+        panelEl.classList.remove("is-shake");
+        void panelEl.offsetWidth;
+        panelEl.classList.add("is-shake");
+        setTimeout(() => {
+          entered = "";
+          dotsWrap.classList.remove("is-error");
+          syncDots();
+          busy = false;
+        }, 620);
       }
     }
   };
