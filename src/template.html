@@ -1617,14 +1617,262 @@
       white-space: nowrap;
       border: 0;
     }
+    /* Royal 0110 PIN Lock Screen — Jewelry Box Reveal */
+    body.is-locked {
+      overflow: hidden;
+    }
+
+    .pin-lock {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      display: grid;
+      place-items: center;
+      padding: var(--s-3);
+      background:
+        radial-gradient(ellipse 68% 58% at 50% 42%, rgba(224, 162, 166, 0.16), transparent 68%),
+        var(--c-velvet);
+      color: var(--c-silk);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      transition: opacity 480ms var(--ease-silk), transform 480ms var(--ease-silk);
+    }
+
+    .pin-lock.is-unlocked {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+
+    .pin-panel {
+      width: min(100%, 360px);
+      padding: var(--s-4) var(--s-3);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--gold-34);
+      background: rgba(27, 8, 17, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 32px 80px rgba(27, 8, 17, 0.72);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--s-2);
+    }
+
+    .pin-crest {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--gold-55);
+      background: var(--gold-12);
+      color: var(--c-rosegold);
+      display: grid;
+      place-items: center;
+    }
+
+    .pin-crest svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .pin-kicker {
+      margin: 0;
+      font-size: var(--fs-label);
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--c-rosegold);
+    }
+
+    .pin-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: clamp(2rem, 6vw, 2.5rem);
+      line-height: 1.08;
+      color: var(--c-silk);
+    }
+
+    .pin-title em {
+      font-style: italic;
+      color: var(--c-rosegold);
+    }
+
+    .pin-hint {
+      margin: 0;
+      font-size: var(--fs-label);
+      color: var(--silk-78);
+      max-width: 28ch;
+      text-wrap: balance;
+    }
+
+    .pin-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s-2);
+      margin: var(--s-1) 0;
+      min-height: 24px;
+    }
+
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid var(--gold-55);
+      background: transparent;
+      transition: background 140ms var(--ease-silk), border-color 140ms var(--ease-silk), transform 140ms var(--ease-silk), box-shadow 140ms var(--ease-silk);
+    }
+
+    .pin-dot.is-filled {
+      background: var(--c-rosegold);
+      border-color: var(--c-rosegold);
+      transform: scale(1.16);
+      box-shadow: 0 0 14px rgba(224, 162, 166, 0.55);
+    }
+
+    .pin-dots.is-error .pin-dot {
+      border-color: var(--c-silk);
+      background: var(--silk-14);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .pin-panel.is-shake {
+        animation: pin-shake 380ms var(--ease-silk);
+      }
+    }
+
+    @keyframes pin-shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      45% { transform: translateX(9px); }
+      70% { transform: translateX(-5px); }
+      88% { transform: translateX(4px); }
+    }
+
+    .pin-status {
+      margin: 0;
+      min-height: 24px;
+      font-size: var(--fs-label);
+      color: var(--c-rosegold);
+    }
+
+    .pin-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      gap: var(--s-2);
+      justify-content: center;
+      margin-top: var(--s-1);
+    }
+
+    .pin-key {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 1px solid var(--gold-34);
+      background: var(--silk-08);
+      color: var(--c-silk);
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      font-weight: 500;
+      font-variant-numeric: lining-nums tabular-nums;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 140ms var(--ease-silk), border-color 140ms var(--ease-silk), color 140ms var(--ease-silk), transform 120ms var(--ease-silk);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .pin-key:hover {
+        background: var(--gold-12);
+        border-color: var(--c-rosegold);
+      }
+    }
+
+    .pin-key:active {
+      transform: scale(0.92);
+      background: var(--c-rosegold);
+      color: var(--c-velvet);
+      border-color: var(--c-rosegold);
+    }
+
+    .pin-key-util {
+      font-family: var(--font-body);
+      font-size: var(--fs-label);
+      font-weight: 500;
+      color: var(--silk-78);
+      background: transparent;
+      border-color: var(--gold-20);
+    }
+
+    .pin-key-util svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .pin-foot {
+      margin: var(--s-1) 0 0;
+      font-size: var(--fs-label);
+      color: var(--silk-58);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
   </style>
 </head>
-<body>
+<body class="is-locked">
   <a href="#story-root" class="skip-link">Skip to content</a>
 
   <canvas id="hero-webgl" aria-hidden="true"></canvas>
   <div class="grain" aria-hidden="true"></div>
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Royal 1st Oct (0110) PIN Lock Screen -->
+  <section id="pin-lock" class="pin-lock" role="dialog" aria-modal="true" aria-labelledby="pin-title">
+    <div class="pin-panel" id="pin-panel">
+      <div class="pin-crest" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5" y="11" width="14" height="10" rx="2"/>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+        </svg>
+      </div>
+      <p class="pin-kicker">For Tazzu</p>
+      <h2 id="pin-title" class="pin-title">Ek chhota sa <em>passcode</em></h2>
+      <p class="pin-hint">Jis din tumne pehla text kiya tha (DDMM)</p>
+
+      <div class="pin-dots" id="pin-dots" aria-label="Entered digits: 0 of 4">
+        <span class="pin-dot" aria-hidden="true"></span>
+        <span class="pin-dot" aria-hidden="true"></span>
+        <span class="pin-dot" aria-hidden="true"></span>
+        <span class="pin-dot" aria-hidden="true"></span>
+      </div>
+
+      <p class="pin-status" id="pin-status" role="status" aria-live="polite"></p>
+
+      <div class="pin-pad" id="pin-pad" role="group" aria-label="Passcode keypad">
+        <button type="button" class="pin-key" data-digit="1">1</button>
+        <button type="button" class="pin-key" data-digit="2">2</button>
+        <button type="button" class="pin-key" data-digit="3">3</button>
+        <button type="button" class="pin-key" data-digit="4">4</button>
+        <button type="button" class="pin-key" data-digit="5">5</button>
+        <button type="button" class="pin-key" data-digit="6">6</button>
+        <button type="button" class="pin-key" data-digit="7">7</button>
+        <button type="button" class="pin-key" data-digit="8">8</button>
+        <button type="button" class="pin-key" data-digit="9">9</button>
+        <button type="button" class="pin-key pin-key-util" data-action="clear" aria-label="Clear passcode">C</button>
+        <button type="button" class="pin-key" data-digit="0">0</button>
+        <button type="button" class="pin-key pin-key-util" data-action="back" aria-label="Delete last digit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>
+            <path d="M18 9l-6 6M12 9l6 6"/>
+          </svg>
+        </button>
+      </div>
+
+      <p class="pin-foot">Sirf hamari khaas tareekh</p>
+    </div>
+  </section>
 
   <header class="site-header">
     <div class="header-inner">

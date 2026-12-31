@@ -1422,6 +1422,134 @@ function initControls() {
 }
 
 /* ============================================================================
+   10. ROYAL 1ST OCTOBER PIN LOCK (0110 — DDMM)
+   ============================================================================ */
+function initPinLock() {
+  const PIN_CODE = "0110";
+  const UNLOCK_KEY = "tazzu_unlocked_0110_v1";
+  const lockEl = document.getElementById("pin-lock");
+  const panelEl = document.getElementById("pin-panel");
+  const dotsWrap = document.getElementById("pin-dots");
+  const dots = Array.from(dotsWrap.querySelectorAll(".pin-dot"));
+  const statusEl = document.getElementById("pin-status");
+  const padEl = document.getElementById("pin-pad");
+  const headerEl = document.querySelector(".site-header");
+  const mainEl = document.getElementById("story-root");
+
+  if (!lockEl) return;
+
+  const unlockInstant = () => {
+    document.body.classList.remove("is-locked");
+    lockEl.hidden = true;
+    if (headerEl) headerEl.removeAttribute("inert");
+    if (mainEl) mainEl.removeAttribute("inert");
+    window.removeEventListener("keydown", onKeyDown);
+  };
+
+  let alreadyUnlocked = false;
+  try {
+    alreadyUnlocked = sessionStorage.getItem(UNLOCK_KEY) === "1";
+  } catch (_) {}
+
+  if (alreadyUnlocked) {
+    unlockInstant();
+    return;
+  }
+
+  // Keep background inert while locked so keyboard/screen-reader focus stays inside
+  if (headerEl) headerEl.setAttribute("inert", "");
+  if (mainEl) mainEl.setAttribute("inert", "");
+
+  let entered = "";
+  let busy = false;
+
+  const syncDots = () => {
+    dots.forEach((d, i) => d.classList.toggle("is-filled", i < entered.length));
+    dotsWrap.setAttribute("aria-label", `Entered digits: ${entered.length} of 4`);
+  };
+
+  const handleDigit = (digit) => {
+    if (busy || entered.length >= 4) return;
+    entered += digit;
+    statusEl.textContent = "";
+    dotsWrap.classList.remove("is-error");
+    syncDots();
+
+    if (entered.length === 4) {
+      busy = true;
+      if (entered === PIN_CODE) {
+        statusEl.textContent = "Welcome, Tazzu.";
+        try { sessionStorage.setItem(UNLOCK_KEY, "1"); } catch (_) {}
+        fireFoil(window.innerWidth * 0.5, window.innerHeight * 0.42, 72, true);
+        playSoftNote(587.33, 1.2, 0.03);
+        setTimeout(() => {
+          lockEl.classList.add("is-unlocked");
+          document.body.classList.remove("is-locked");
+          if (headerEl) headerEl.removeAttribute("inert");
+          if (mainEl) mainEl.removeAttribute("inert");
+          window.removeEventListener("keydown", onKeyDown);
+          if (threeApi) threeApi.markDirty();
+          setTimeout(() => {
+            lockEl.hidden = true;
+          }, 520);
+        }, 320);
+      } else {
+        dotsWrap.classList.add("is-error");
+        statusEl.textContent = "Nahi yaar, woh October date yaad karo (DDMM)";
+        panelEl.classList.remove("is-shake");
+        void panelEl.offsetWidth;
+        panelEl.classList.add("is-shake");
+        setTimeout(() => {
+          entered = "";
+          dotsWrap.classList.remove("is-error");
+          syncDots();
+          busy = false;
+        }, 620);
+      }
+    }
+  };
+
+  const handleBack = () => {
+    if (busy || !entered.length) return;
+    entered = entered.slice(0, -1);
+    statusEl.textContent = "";
+    syncDots();
+  };
+
+  const handleClear = () => {
+    if (busy) return;
+    entered = "";
+    statusEl.textContent = "";
+    dotsWrap.classList.remove("is-error");
+    syncDots();
+  };
+
+  padEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.dataset.digit !== undefined) handleDigit(btn.dataset.digit);
+    else if (btn.dataset.action === "back") handleBack();
+    else if (btn.dataset.action === "clear") handleClear();
+  });
+
+  function onKeyDown(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (/^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      handleDigit(e.key);
+    } else if (e.key === "Backspace") {
+      e.preventDefault();
+      handleBack();
+    } else if (e.key === "Escape" || e.key === "Delete") {
+      e.preventDefault();
+      handleClear();
+    }
+  }
+
+  window.addEventListener("keydown", onKeyDown);
+}
+
+/* ============================================================================
    BOOT
    ============================================================================ */
 resizeConfetti();
@@ -1433,5 +1561,6 @@ renderReels();
 initChat();
 initWishes();
 initControls();
+initPinLock();
 updateClocks();
 setInterval(updateClocks, 1000);
